@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DJ pult nanečisto</title>
+<meta name="claude:search" content="Virtuální DJ pult s výukou v češtině: dva decky, mixpult s ekvalizérem, filtry, crossfader, smyčky, hot cue a odposlech do sluchátek. Deset lekcí s automatickou kontrolou vede od prvního spuštění po celý přechod, zkouška přechod oboduje. Vínový vzhled s oranžovým a tyrkysovým deckem. DJ simulator, beatmatching trainer, virtual turntables.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Unbounded:wght@600&display=swap">
+<style>
+/* Klubová vínová; deck A oranžová, deck B tyrkysová, žlutá = to, na co se teď dívat */
+:root{--bg:#3a0d18;--pan:#51182a;--low:#2a0811;--ink:#ffeee6;--dim:#e3b7b2;--a:#ff9466;--b:#7fdcd8;--y:#ffd84d;--line:#7a3344}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+h1,h2{font-family:Unbounded,Figtree,sans-serif;font-weight:600;line-height:1.1;margin:0}h2{font-size:26px}h3{margin:0;font-size:18px}p{margin:0}
+button,.file{font:600 15px/1.15 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--pan);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button:active{transform:translateY(1px)}:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.band{padding:28px max(16px,calc(50vw - 560px))}
+.on{background:var(--c,var(--y))!important;color:#26060e!important;border-color:transparent!important}
+.A{--c:var(--a)}.B{--c:var(--b)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:14px max(12px,calc(50vw - 560px)) 10px}
+h1{font-size:22px;flex:1 1 200px}
+#coach{margin:0 max(12px,calc(50vw - 560px)) 10px;background:var(--ink);color:#35101a;border-radius:12px;padding:14px}
+#coach button{background:#f3d3c8;color:#35101a;border-color:#dca99b}#coach button.go{background:#8d1f36;color:#fff;border-color:#8d1f36}
+#coach p{margin:6px 0 10px;max-width:68ch}#coach ol{margin:0 0 12px;padding-left:22px}#coach li{margin:4px 0;color:#7d5a5c}
+#coach li.now{color:#35101a;font-weight:600}#coach li.ok{text-decoration:line-through}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#stick{position:sticky;top:0;z-index:5;background:var(--low);padding:6px max(0px,calc(50vw - 560px))}
+#now{padding:2px 12px 6px;font-weight:600;font-size:15px;line-height:1.3;color:var(--y);display:flex;gap:10px;align-items:center}#now span{flex:1}
+#prog{width:52px;height:8px;border-radius:4px;background:var(--line);overflow:hidden;flex:none}#prog i{display:block;height:100%;width:0;background:var(--y)}
+#waves{display:block;width:100%;height:112px}
+#phase{display:flex;align-items:center;gap:8px;padding:5px 12px 0;font-size:13px;color:var(--dim)}
+#pm{position:relative;flex:1;height:10px;border-radius:5px;background:var(--pan)}#pm::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--dim)}
+#pm i{position:absolute;top:0;width:14px;height:10px;margin-left:-7px;border-radius:5px;background:var(--y);left:50%}#pt{width:128px;text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<header><h1>DJ pult nanečisto</h1><button id="bLes">Lekce</button><button id="bEar" aria-pressed="false">Jen sluchem</button><button id="bEx">Zkouška</button></header>
+<section id="coach" aria-live="polite"></section>
+<div id="stick"><div id="now"><span id="nowT">Připravuji skladby…</span><div id="prog"><i></i></div></div>
+<canvas id="waves" aria-label="Vlny obou decků, uprostřed místo, které právě hraje"></canvas>
+<div id="phase"><span>Doby</span><div id="pm"><i></i></div><span id="pt">–</span></div></div>
+
+<style>
+#desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"a b" "m m" "pa pb";gap:8px;padding:10px max(8px,calc(50vw - 560px)) 24px}
+.deck,.pads,#mix{background:var(--pan);border-radius:12px;padding:8px}.deck{display:grid;gap:7px;align-content:start}
+.deck button,.pads button,#mix button{background:var(--bg)}
+.trk{text-align:left;border-left:8px solid var(--c)!important;overflow:hidden}.trk b,.trk small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.trk small{font-size:13px;color:var(--dim);font-weight:400;margin-top:2px}
+.ov{display:block;width:100%;height:34px;border-radius:4px;background:var(--low);cursor:pointer}
+.info{display:flex;justify-content:space-between;gap:4px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bpm{font-weight:800;font-size:17px;color:var(--c);line-height:1.2}
+.jt{display:flex;gap:8px;align-items:center;justify-content:center}
+.jog{flex:1;max-width:210px;aspect-ratio:1;touch-action:none;cursor:grab;border-radius:50%}.jog svg{display:block;width:100%}
+.tf{display:grid;justify-items:center;gap:3px;font-size:13px;width:46px;flex:none}.tf button{width:44px;min-height:34px;padding:0;font-size:18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.two button{padding:6px 2px}.big{min-height:52px;font-size:17px}
+.play{border:2px solid var(--c)!important}.three{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:6px}.three button{padding:4px 0}
+.vf,.hf{position:relative;touch-action:none;cursor:grab;border-radius:8px;background:var(--low)}
+.vf{width:44px;height:120px}.vf::before{content:"";position:absolute;left:20px;top:10px;bottom:10px;width:4px;background:var(--line);border-radius:2px}
+.vf i{position:absolute;left:4px;right:4px;height:22px;border-radius:5px;background:linear-gradient(var(--ink) 44%,#35101a 44% 56%,#dcb9b0 56%)}
+.tf .vf{height:96px}
+.hf{height:48px;width:100%;max-width:420px;margin:auto}.hf::before{content:"";position:absolute;top:22px;left:14px;right:14px;height:4px;background:linear-gradient(90deg,var(--a),var(--b));border-radius:2px}
+.hf i{position:absolute;top:4px;bottom:4px;width:30px;border-radius:5px;background:linear-gradient(90deg,var(--ink) 44%,#35101a 44% 56%,#dcb9b0 56%)}
+#mix{grid-area:m;display:grid;gap:8px}.chs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ch{display:flex;gap:8px;justify-content:center;align-items:center}.ch.B{flex-direction:row-reverse}
+.kn{display:grid;grid-template-columns:1fr 1fr;gap:4px 6px;justify-items:center;flex:1}
+.k{width:48px;text-align:center;font-size:13px;line-height:1.2;touch-action:none;cursor:grab;border-radius:8px}.k svg{display:block;width:44px;margin:auto}
+.lv{display:grid;gap:4px;justify-items:center}.lv>div{display:flex;gap:4px}.mt{width:8px;height:120px;border-radius:4px;background:var(--low);position:relative;overflow:hidden}.mt i{position:absolute;bottom:0;left:0;right:0;height:100%;background:var(--c);transform-origin:bottom;transform:scaleY(0)}
+.xl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);max-width:420px;width:100%;margin:auto}
+.pads{display:grid;gap:7px;align-content:start}.pads h3{font-size:14px}.pg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.pg.h{grid-template-columns:1fr 1fr}.pg button{padding:4px 2px;font-size:14px}.pg .set{border-color:var(--c)}
+.own{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}.own[hidden]{display:none}.own button{font-size:13px;padding:2px}
+.hl{outline:3px solid var(--y);outline-offset:2px;animation:pu 1.1s infinite alternate}@keyframes pu{to{outline-color:#ffd84d55}}
+@media(min-width:700px){#desk{grid-template-columns:minmax(0,1fr) minmax(210px,.95fr) minmax(0,1fr);grid-template-areas:"a m b" "pa m pb"}#waves{height:150px}.chs{height:100%}.ch,.ch.B{flex-direction:column}.kn{flex:none;width:100%}#mix{align-content:space-between}.lv .vf,.mt{height:270px}.kn{gap:12px 6px}.k{width:64px}.k svg{width:60px}}@media(max-width:480px){h1{flex-basis:100%}header button{flex:1}}
+</style>
+<main id="desk"></main>
+
+<style>
+#learn{background:var(--ink);color:#35101a}#ll{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 28px;margin-top:14px}
+#ll button{background:none;color:inherit;border:0;border-top:1px solid #dca99b;border-radius:0;text-align:left;padding:12px 0;display:flex;gap:12px;font-size:17px;align-items:center}#ll b{flex:1}#ll span{font-size:14px;color:#8d1f36}
+</style>
+<section class="band" id="learn"><h2>Lekce</h2><p>Každý krok se odškrtne sám, jakmile ho na pultu opravdu uděláš.</p><div id="ll"></div></section>
+
+<style>
+#gl{background:#8d1f36}#gl dl{margin:14px 0 0;columns:300px 2;column-gap:32px}#gl div{break-inside:avoid;padding:0 0 12px}dt{font-weight:800}dd{margin:0}
+</style>
+<section class="band" id="gl"><h2>Slovníček</h2><dl id="dl"></dl></section>
+
+<style>#hw .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px 32px;margin-top:14px}#hw ul{margin:6px 0 0;padding-left:20px}#hw li{margin-bottom:6px}</style>
+<section class="band" id="hw"><h2>Než koupíš hardware</h2><div class="g">
+<div><h3>Přenese se na skutečný pult</h3><ul><li>Počítání dob a frází, výběr místa pro nástup</li><li>Ladění tempa a dorovnání sluchem</li><li>Výměna basů, práce s filtrem a smyčkou</li><li>Poslech dvou skladeb najednou</li></ul></div>
+<div><h3>Tady si nevyzkoušíš</h3><ul><li>Scratch: talíř tu jen přibrzďuje, zrychluje a posouvá</li><li>Hmat a obě ruce na různých ovladačích</li><li>Zámek tóniny: změna tempa tu mění i výšku, jako u vinylu</li></ul></div>
+<div><h3>Na co se dívat u prvního kontroléru</h3><ul><li>Dva kanály a trojpásmový ekvalizér na každém</li><li>Vestavěná zvukovka: zvlášť výstup do beden a do sluchátek</li><li>Dlouhý tempo fader, ten poznáš nejvíc</li><li>Který DJ program je v ceně a zda v plné verzi</li><li>Uzavřená sluchátka, klidně levnější</li></ul></div></div></section>
+
+<style>dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:86vh;overflow:auto;padding:16px}dialog::backdrop{background:#1a0409cc}
+.t{display:flex;gap:10px;width:100%;text-align:left;margin-top:8px;align-items:center}.t div{flex:1}.t small{display:block;font-weight:400;color:var(--dim);font-size:14px;margin-top:3px}.t em{font-style:normal;font-size:13px;color:var(--y);text-align:right;width:84px}
+.file{display:block;text-align:center;margin:12px 0 8px;padding:12px;border-style:dashed}.file input{position:absolute;opacity:0;width:1px}.file:focus-within{outline:3px solid var(--y)}
+.sc{font:600 52px/1 Unbounded,sans-serif;color:var(--y);margin:10px 0}.br{margin:12px 0}.br div{height:10px;background:var(--pan);border-radius:5px;overflow:hidden;margin:4px 0}.br i{display:block;height:100%;background:var(--y)}.br small{font-size:14px;color:var(--dim)}</style>
+<dialog id="dTrk"><div id="tBody"></div></dialog><dialog id="dEx"><div id="exB"></div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),cl=(v,a,b)=>Math.min(b,Math.max(a,v)),mod=(a,b)=>((a%b)+b)%b,wait=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=(v,d=1)=>v.toFixed(d).replace('.',',').replace('-','−'),sgn=(v,d)=>(v>=0?'+':'')+num(v,d);
+
+/* ---------- SKLADBY: vše se skládá přímo v prohlížeči ---------- */
+const SR=32000;
+const PARTS=[['Úvod',16],['Hlavní část',16],['Break',8],['Drop',32],['Závěr',16]];
+const TR=[
+ {n:'Noční tramvaj',g:'house',bpm:122,key:'8A',root:33,ch:[0,0,5,3],min:1,bass:'..x..x..x..x..x.',stab:'..x...x...x..x..',arp:0,sw:.12},
+ {n:'Skleněný dvůr',g:'house',bpm:124,key:'9A',root:28,ch:[0,3,5,3],min:1,bass:'x..x..x...x..x..',stab:'x.....x...x.....',arp:1,sw:.08},
+ {n:'Poslední metro',g:'melodický house',bpm:126,key:'8B',root:36,ch:[0,9,5,7],min:0,bass:'..x...x...x...x.',stab:'x..x..x..x..x...',arp:1,sw:0},
+ {n:'Betonová pláž',g:'tech house',bpm:128,key:'8A',root:33,ch:[0,0,0,3],min:1,bass:'x..xx..x..x.x..x',stab:'....x.......x..x',arp:0,sw:.1},
+ {n:'Ranní mlha',g:'deep house',bpm:118,key:'3A',root:34,ch:[0,5,3,5],min:1,bass:'x.....x.x.....x.',stab:'...x..x....x..x.',arp:0,sw:.16},
+ {n:'Kabelovna',g:'techno',bpm:132,key:'10A',root:35,ch:[0,0,1,0],min:1,bass:'..xx..xx..xx..xx',stab:'...x..x...x..x..',arp:1,sw:0}];
+const hz=m=>440*2**((m-69)/12);
+function tone(m,len,cut,dec,oct){const n=len*SR|0,o=new Float32Array(n),f=hz(m);let l1=0,l2=0;
+ for(let i=0;i<n;i++){const t=i/SR,p=t*f,q=t*f*1.006;let s=(2*(p%1)-1)*.5+(2*(q%1)-1)*.4;if(oct)s=s*.45+Math.sin(6.283*p)*.8;
+  const c=1-Math.exp(-6.283*(cut*Math.exp(-t*dec)+120)/SR);l1+=c*(s-l1);l2+=c*(l1-l2);o[i]=l2*Math.min(1,t*300)*Math.min(1,(len-t)*40)}return o}
+function noise(len,dec,hp){const n=len*SR|0,o=new Float32Array(n);let s=7,l=0;for(let i=0;i<n;i++){s=s*16807%2147483647;const x=s/1073741824-1;l+=hp*(x-l);o[i]=(x-l)*Math.exp(-i/SR*dec)}return o}
+function kick(){const n=.32*SR|0,o=new Float32Array(n);let p=0;for(let i=0;i<n;i++){const t=i/SR;p+=(47+130*Math.exp(-t*32))/SR;o[i]=Math.sin(6.283*p)*Math.exp(-t*8)*Math.min(1,(.32-t)*30)}return o}
+async function render(T){
+ const beat=60/T.bpm,bar=beat*4,bars=88,N=Math.ceil((bars*bar+.5)*SR),out=new Float32Array(N),c={};
+ const add=(s,t,g)=>{let j=t*SR|0;const e=Math.min(s.length,N-j);for(let i=0;i<e;i++)out[j+i]+=s[i]*g};
+ const memo=(k,f)=>c[k]||(c[k]=f());
+ const K=kick(),H=noise(.06,70,.75),O=noise(.22,16,.7),C=noise(.2,20,.35),R=noise(bar*2,0,.5);for(let i=0;i<R.length;i++)R[i]*=(i/R.length)**2;
+ let b0=0;
+ for(const [pn,pl] of PARTS){const I=pn=='Úvod',M=pn=='Hlavní část',X=pn=='Break',D=pn=='Drop',Z=pn=='Závěr';
+  for(let b=0;b<pl;b++){const t0=(b0+b)*bar,rt=T.root+T.ch[(b>>1)%4],minor=T.min?![3,1].includes(T.ch[(b>>1)%4]):[9].includes(T.ch[(b>>1)%4]);
+   const fill=b%8==7,ed=T.min||minor;
+   for(let s=0;s<16;s++){const t=t0+s*beat/4+(s%2?T.sw*beat/4:0);
+    if(!X&&s%4==0&&!(fill&&s==12&&!I))add(K,t,.85);
+    if(!X&&(b>=8||!I)&&!(Z&&b>=8)&&s%8==4)add(C,t,.32);
+    if(!X&&s%4==2)add(O,t,(I&&b<4)?.1:.2);
+    if((M||D||(I&&b>=8)||(Z&&b<8))&&s%2)add(H,t,.13);
+    if((M||D||(Z&&b<8))&&T.bass[s]=='x')add(memo('b'+rt,()=>tone(rt,beat*.42,900,9,1)),t,.5);
+    if((M&&b>=4||D||X)&&T.stab[s]=='x')for(const q of [0,minor?3:4,7,minor?10:11])add(memo('c'+(rt+q),()=>tone(rt+24+q,beat*.7,2600,9,0)),t,X?.13:.1);
+    if(T.arp&&(D||X&&b>=4)&&s%2==0){const q=[0,7,12,minor?15:16,12,7,minor?10:11,7][(s/2+b)%8];add(memo('a'+(rt+q),()=>tone(rt+36+q,beat*.45,3800,8,0)),t,.09)}
+    if(!T.arp&&D&&b>=16&&[0,3,6,11,14].includes(s))add(memo('l'+(rt+[0,7,12][s%3]),()=>tone(rt+36+[0,7,12][s%3],beat*.6,3200,6,0)),t,.1)}
+   if(X&&b%2==0)for(const q of [0,minor?3:4,7])add(memo('p'+(rt+q),()=>tone(rt+24+q,bar*2,1500,.1,0)),t0,.13);
+   if(X&&b==6)add(R,t0,.22);
+   if(b%8==7){for(let s=12;s<16;s++)add(C,t0+s*beat/4,.1+.05*(s-12))}
+   if(b%8==0&&b0+b>0)add(memo('cr',()=>noise(1.4,3,.6)),t0,.16);
+   if(b%12==11)await wait(0)}
+  b0+=pl}
+ for(let i=0;i<N;i++)out[i]=Math.tanh(out[i]*.95)*.85;
+ return out}
+
+/* ---------- ZVUKOVÝ ŘETĚZ ---------- */
+const AC=window.AudioContext||window.webkitAudioContext,ctx=new AC({latencyHint:'interactive'});
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+const G=(v,...to)=>{const g=ctx.createGain();g.gain.value=v;to.forEach(x=>g.connect(x));return g};
+const glide=(p,v)=>p.setTargetAtTime(v,ctx.currentTime,.012);
+const merge=ctx.createChannelMerger(2);merge.connect(ctx.destination);
+const outS=G(1,ctx.destination),outR=G(0),cueL=G(0);
+outR.channelCount=1;outR.channelCountMode='explicit';cueL.channelCount=1;cueL.channelCountMode='explicit';outR.connect(merge,0,1);cueL.connect(merge,0,0);
+const lim=ctx.createDynamicsCompressor();lim.threshold.value=-6;lim.ratio.value=14;lim.attack.value=.003;lim.release.value=.15;lim.connect(outS);lim.connect(outR);
+const master=G(.75,lim);
+const wake=()=>{if(ctx.state!='running')ctx.resume()};
+addEventListener('pointerup',wake);addEventListener('keydown',wake);
+
+/* ---------- DECK ---------- */
+class Deck{
+ constructor(id){this.id=id;this.v={hi:0,mid:0,low:0,fil:0,vol:.8,tempo:0};this.playing=false;this.p0=0;this.t0=0;this.r=1;this.bend=0;this.cue=0;this.hot=[];this.loop=null;this.pfl=false;this.echo=false;this.grid=0;this.angle=0;
+  const bq=(ty,f)=>{const b=ctx.createBiquadFilter();b.type=ty;b.frequency.value=f;return b};
+  this.in=G(1);this.lo=bq('lowshelf',220);this.mi=bq('peaking',1000);this.mi.Q.value=.6;this.hs=bq('highshelf',3500);this.lp=bq('lowpass',16000);this.hp=bq('highpass',10);
+  this.fd=G(.8);this.xf=G(1,master);this.an=ctx.createAnalyser();this.an.fftSize=512;this.ab=new Float32Array(512);this.cu=G(0,cueL);
+  [this.in,this.lo,this.mi,this.hs,this.lp,this.hp,this.fd,this.xf].reduce((a,b)=>(a.connect(b),b));this.hp.connect(this.an);this.hp.connect(this.cu);
+  this.es=G(0);this.dl=ctx.createDelay(2);this.fb=G(.55);this.xf.connect(this.es);this.es.connect(this.dl);this.dl.connect(this.fb);this.fb.connect(this.dl);this.dl.connect(master)}
+ get bpm(){return this.T?this.T.bpm*this.r0:0} get r0(){return 1+this.v.tempo/100}
+ get gain(){return this.v.vol**1.5*xg(this.id)}
+ pos(t=ctx.currentTime){if(!this.playing)return this.p0;let p=this.p0+(t-this.t0)*this.r;const L=this.loop;if(L&&this.p0<L.e&&p>=L.e)p=L.s+mod(p-L.s,L.e-L.s);return p}
+ anchor(){const t=ctx.currentTime+.005;this.p0=this.pos(t);this.t0=t;return t}
+ rate(){const r=this.r0*(1+this.bend);if(this.playing){const t=this.anchor();this.src.playbackRate.setValueAtTime(r,t)}this.r=r;this.dl.delayTime.setTargetAtTime(cl(45/(this.bpm||120),.1,1.9),ctx.currentTime,.05)}
+ kill(t){if(!this.src)return;const {src,sg}=this;sg.gain.setValueAtTime(1,t);sg.gain.linearRampToValueAtTime(0,t+.006);src.onended=null;src.stop(t+.01);this.src=null}
+ start(p,t=ctx.currentTime+.005){this.kill(t);const s=this.src=ctx.createBufferSource(),g=this.sg=G(1,this.in);s.buffer=this.buf;this.r=this.r0*(1+this.bend);s.playbackRate.value=this.r;
+  if(this.loop&&p>=this.loop.e)this.loop=null;if(this.loop){s.loop=true;s.loopStart=this.loop.s;s.loopEnd=this.loop.e}
+  s.connect(g);s.start(t,Math.max(0,p));this.p0=Math.max(0,p);this.t0=t;this.playing=true;s.onended=()=>{if(this.src===s){this.src=null;this.playing=false;this.p0=0}}}
+ play(){if(!this.buf||this.playing)return;wake();this.start(this.p0);const o=other(this);this.st=o.playing?{ph:phase(),bar:Math.round(mod(this.beat()-o.beat()+2,4)-2),phr:phrase()}:null;this.starts=(this.starts||0)+1}
+ pause(){if(!this.playing)return;const t=ctx.currentTime;this.p0=this.pos(t);this.kill(t);this.playing=false}
+ toggle(){this.playing?this.pause():this.play()}
+ seek(p){p=cl(p,0,this.dur-.05);if(this.playing)this.start(p+.005*this.r0);else this.p0=p}
+ beat(){return this.T?(this.pos()-this.grid)*this.T.bpm/60:0}
+ snap(p=this.pos(),f=Math.round){return Math.max(0,this.grid+f((p-this.grid)*this.T.bpm/60)*60/this.T.bpm)}
+ cueDown(){if(!this.buf)return;wake();if(this.playing){this.pause();this.p0=this.cue}else if(Math.abs(this.p0-this.cue)>.03){this.cue=this.p0=this.snap();this.cueSet=(this.cueSet||0)+1}else{this.start(this.cue);this.prev=true}}
+ cueUp(){if(this.prev){this.prev=false;this.pause();this.p0=this.cue}}
+ setLoop(n){if(!this.buf)return;if(this.loop&&this.loop.n==n||!n){const t=this.anchor();this.loop=null;if(this.src)this.src.loop=false;return}
+  const s=this.loop?this.loop.s:this.snap(this.pos()+.02,Math.floor),e=s+n*60/this.T.bpm;if(e>this.dur)return;const p=this.pos();if(this.playing)this.anchor();this.loop={s,e,n};
+  if(this.src){this.src.loopStart=s;this.src.loopEnd=e;this.src.loop=true;if(p>=e)this.start(s+mod(p-s,e-s))}}
+ pad(i,force){if(!this.buf)return;if(this.hot[i]==null||force)this.hot[i]={p:this.snap(),n:'Cue '+(i+1)};else{this.seek(this.hot[i].p);if(!this.playing)this.cue=this.p0;this.jumps=(this.jumps||0)+1}}
+ apply(){const v=this.v,e=x=>x<0?x*40:x*6;glide(this.lo.gain,e(v.low));glide(this.mi.gain,e(v.mid));glide(this.hs.gain,e(v.hi));
+  glide(this.lp.frequency,v.fil<-.03?16000*(120/16000)**-v.fil:16000);glide(this.hp.frequency,v.fil>.03?20*(6000/20)**v.fil:10);
+  glide(this.fd.gain,v.vol**1.5);glide(this.xf.gain,xg(this.id));glide(this.es.gain,this.echo?.6:0);glide(this.cu.gain,this.pfl?.8:0)}
+ level(){this.an.getFloatTimeDomainData(this.ab);let m=0;for(const x of this.ab)m=Math.max(m,Math.abs(x));return m*this.v.vol**1.5}
+}
+let X=0;const xg=id=>id=='A'?(X<=0?1:Math.cos(X*Math.PI/2)):(X>=0?1:Math.cos(X*Math.PI/2));
+const A=new Deck('A'),B=new Deck('B'),DK={A,B},other=d=>d===A?B:A;
+/* rozdíl dob B vůči A v ms (+ = B je napřed) */
+function phase(){if(!A.T||!B.T)return 0;const d=mod(B.beat()-A.beat()+.5,1)-.5;return d*60000/(A.bpm||120)}
+function phrase(){return Math.abs(mod(B.beat()-A.beat()+16,32)-16)}
+function sync(d){const o=other(d);if(!d.T||!o.T)return;const w=cl((o.bpm/d.T.bpm-1)*100,-8,8);U[d.id].tempo.set(w);d.synced=true;
+ if(o.playing&&d.playing){const k=mod(o.beat()-d.beat()+.5,1)-.5;const q=60/d.T.bpm;let p=d.pos()+k*q;if(p<0)p+=q;d.seek(p)}}
+
+/* ---------- ROZBOR A NAČTENÍ ---------- */
+function peaks(x,sr){const st=Math.round(sr/100),n=x.length/st|0,lo=new Uint8Array(n),hi=new Uint8Array(n);let l=0;const c=1-Math.exp(-6.283*160/sr);
+ for(let i=0;i<n;i++){let a=0,b=0;for(let j=i*st;j<(i+1)*st;j++){l+=c*(x[j]-l);const u=Math.abs(l),v=Math.abs(x[j]-l);if(u>a)a=u;if(v>b)b=v}lo[i]=Math.min(255,a*300);hi[i]=Math.min(255,b*280)}return{lo,hi,n}}
+function detect(x,sr){const st=Math.round(sr/200),fs=sr/st,a=Math.min(x.length*.15,30*sr)|0,n=Math.min((x.length-a)/st|0,90*200),on=new Float32Array(n);let l=0,pr=0;const c=1-Math.exp(-6.283*150/sr);
+ for(let i=0;i<n;i++){let e=0;for(let j=0;j<st;j++){l+=c*(x[a+i*st+j]-l);e+=l*l}e=Math.sqrt(e/st);on[i]=Math.max(0,e-pr);pr=e}
+ let best=[0,120];for(let b=80;b<=170;b+=.5){const L=60*fs/b;let s=0;for(const k of[1,2,4]){const q=L*k|0,f=L*k-q;for(let i=0;i+q+1<n;i++)s+=on[i]*(on[i+q]*(1-f)+on[i+q+1]*f)/(n-q)}s*=Math.exp(-.5*(Math.log2(b/124)/.5)**2);if(s>best[0])best=[s,b]}
+ let fin=[0,best[1],0];for(let b=best[1]-1;b<=best[1]+1;b+=.02){const L=60*fs/b;for(let p=0;p<L;p+=2){let s=0,k=0;for(let i=p;i<n-1;i+=L){s+=on[i|0]+on[(i|0)+1];k++}s/=k;if(s>fin[0])fin=[s,b,p]}}
+ for(const q of[.02,.004])for(let b=fin[1]-q,c=fin[1]+q,p0=fin[2];b<=c;b+=q/8){const L=60*fs/b;for(let p=Math.max(0,p0-4);p<p0+5;p+=.5){let s=0,k=0;for(let i=p;i<n-1;i+=L){const f=i%1;s+=on[i|0]*(1-f)+on[(i|0)+1]*f;k++}s/=k;if(s>fin[0]||fin[3]!=q)fin=[s,b,p,q]}}
+ const r=Math.round(fin[1]),bpm=Math.abs(fin[1]-r)<.06?r:+fin[1].toFixed(2),g=a/sr+fin[2]/fs;return{bpm,grid:mod(g,60/bpm)}}
+const cache=new Map();
+function put(d,T,buf,pk,grid){d.pause();Object.assign(d,{T,buf,pk,grid,dur:buf.duration,p0:0,cue:grid<.01?0:grid,loop:null,hot:[],synced:false,starts:0,cueSet:0,jumps:0,bend:0});d.p0=d.cue;
+ if(!T.own){let b=0;PARTS.forEach(([n,l],i)=>{if(i<4)d.hot.push({p:b*240/T.bpm,n:n=='Hlavní část'?'Hlavní':n});b+=l})}
+ U[d.id].tempo.set(0);overview(d);head(d);pads(d)}
+async function load(d,i){const T=TR[i];d.pause();d.busy=true;$('n'+d.id).textContent='Skládám…';await wait(10);
+ let e=cache.get(i);if(!e){const x=await render(T),buf=ctx.createBuffer(1,x.length,SR);buf.getChannelData(0).set(x);e={buf,pk:peaks(x,SR)};cache.set(i,e);for(const k of cache.keys())if(cache.size>4&&TR[k]!==A.T&&TR[k]!==B.T&&k!=i){cache.delete(k)}}
+ put(d,T,e.buf,e.pk,0);d.busy=false}
+async function loadFile(d,f){$('n'+d.id).textContent='Čtu soubor…';d.pause();const was=d.T;
+ try{const buf=await ctx.decodeAudioData(await f.arrayBuffer()),x=buf.getChannelData(0),q=detect(x,buf.sampleRate);put(d,{n:f.name.replace(/\.[^.]+$/,''),g:'vlastní',bpm:q.bpm,key:'?',own:1},buf,peaks(x,buf.sampleRate),q.grid)}
+ catch(e){d.T=was;head(d);say('Tenhle soubor prohlížeč neumí přečíst. Zkus MP3 nebo WAV.')}}
+let note='',noteT=0;function say(s){note=s;noteT=performance.now()+5000}
+
+/* ---------- OVLADAČE ---------- */
+const U={A:{},B:{},X:null};
+const knob=(id,n)=>`<div class="k" id="${id}" role="slider" tabindex="0" aria-label="${n} ${id.slice(-1)}"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="#2a0811"/><path d="M9 35A18 18 0 1 1 35 35" fill="none" stroke="#7a3344" stroke-width="3"/><g><circle cx="22" cy="22" r="13" fill="#ffeee6"/><path d="M22 20V10" stroke="#8d1f36" stroke-width="4" stroke-linecap="round"/></g></svg>${n}</div>`;
+function ctl(el,o){let v=o.def;const kn=el.classList.contains('k'),hz=el.classList.contains('hf'),i=el.querySelector('i'),g=el.querySelector('g');
+ const len=()=>kn?150:hz?el.clientWidth-30:el.clientHeight-22;
+ const set=x=>{v=cl(x,o.min,o.max);if(!kn||Math.abs(v-o.def)>=.04*(o.max-o.min)/2||!o.snap);else v=o.def;const f=(v-o.min)/(o.max-o.min);
+  if(kn)g.setAttribute('transform',`rotate(${f*270-135} 22 22)`);else if(hz)i.style.left=`calc((100% - 30px)*${f})`;else i.style.top=`calc((100% - 22px)*${o.inv?f:1-f})`;
+  el.setAttribute('aria-valuemin',o.min);el.setAttribute('aria-valuemax',o.max);el.setAttribute('aria-valuenow',+v.toFixed(2));o.on(v)};
+ let s=null,last=0,raw=0;
+ el.addEventListener('pointerdown',e=>{e.preventDefault();el.focus({preventScroll:true});el.setPointerCapture(e.pointerId);const n=performance.now();if(n-last<280){set(o.def);last=0;s=null;return}last=n;s=hz?e.clientX:e.clientY;raw=v});
+ el.addEventListener('pointermove',e=>{if(s==null)return;const c=hz?e.clientX:e.clientY,d=(c-s)*(hz?1:-1)*(o.inv?-1:1);if(Math.abs(d)>3)last=0;s=c;raw=cl(raw+d/len()*(o.max-o.min),o.min,o.max);set(raw)});
+ const up=()=>s=null;el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+ el.addEventListener('keydown',e=>{const q={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(q){e.preventDefault();const st=(o.st||(o.max-o.min)/20);const t=v+q*st;v=t;const sn=o.snap;o.snap=false;set(t);o.snap=sn}if(e.key=='Home'){e.preventDefault();set(o.def)}});
+ set(v);return{set,get:()=>v}}
+const deckH=d=>`<section class="deck ${d}" style="grid-area:${d.toLowerCase()}" aria-label="Deck ${d}">
+<button class="trk" id="trk${d}"><b id="n${d}">Deck ${d}</b><small id="g${d}">vybrat skladbu</small></button>
+<canvas class="ov" id="ov${d}" aria-label="Přehled skladby ${d}, klepnutím skočíš"></canvas>
+<div class="info"><span id="c${d}">–</span><span id="r${d}">–</span></div>
+<div class="jt"><div class="jog" id="jog${d}" aria-label="Talíř ${d}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="#2a0811"/><circle cx="50" cy="50" r="47" fill="none" stroke="#7a3344" stroke-width="2" stroke-dasharray="1.5 3.42"/><g id="j${d}"><circle cx="50" cy="50" r="43" fill="#1c050b"/><g fill="none" stroke="#451421"><circle cx="50" cy="50" r="38"/><circle cx="50" cy="50" r="33"/><circle cx="50" cy="50" r="28"/><circle cx="50" cy="50" r="23"/></g><path d="M50 50 35 9.500A43 43 0 0 1 50 7ZM50 50 65 90.500A43 43 0 0 1 50 93Z" fill="#ffffff14"/><circle cx="50" cy="50" r="17" fill="var(--c)"/><path d="M50 9V30" stroke="#ffeee6" stroke-width="3" stroke-linecap="round"/><text x="50" y="45" text-anchor="middle" font-size="11" font-weight="800" fill="#26060e">${d}</text><circle cx="50" cy="50" r="2" fill="#26060e"/></g></svg></div>
+<div class="tf"><button id="tm${d}" aria-label="Tempo ${d} o chlup pomaleji">−</button><div class="vf" id="tempo${d}" role="slider" tabindex="0" aria-label="Tempo ${d}"><i></i></div><button id="tp${d}" aria-label="Tempo ${d} o chlup rychleji">+</button></div></div>
+<div class="info"><span class="bpm" id="b${d}">–</span><span id="pc${d}">0 %</span></div>
+<div class="three"><button id="nm${d}" aria-label="Přibrzdit ${d}">brzdi</button><button id="sy${d}">Sync</button><button id="np${d}" aria-label="Postrčit ${d}">strč</button></div>
+<div class="two"><button class="big" id="cue${d}">Cue</button><button class="big play" id="play${d}">Play</button></div></section>`;
+const chH=d=>`<div class="ch ${d}"><div class="kn">${knob('hi'+d,'Výšky')}${knob('mid'+d,'Středy')}${knob('low'+d,'Basy')}${knob('fil'+d,'Filtr')}</div><div class="lv"><div><div class="vf" id="vol${d}" role="slider" tabindex="0" aria-label="Hlasitost ${d}"><i></i></div><div class="mt"><i id="m${d}"></i></div></div><button id="pfl${d}" aria-pressed="false" aria-label="Odposlech ${d} do sluchátek">Sluch.</button></div></div>`;
+const padH=d=>`<section class="pads ${d}" style="grid-area:p${d.toLowerCase()}"><h3>Hot cue ${d}</h3><div class="pg h" id="hot${d}"></div><h3>Smyčka (doby)</h3><div class="pg" id="lp${d}">${[1,4,8,16].map(n=>`<button data-n="${n}">${n}</button>`).join('')}</div><button id="ec${d}" aria-pressed="false">Echo</button><div class="own" id="own${d}" hidden><button data-o="g">1. doba tady</button><button data-o="2">BPM × 2</button><button data-o=".5">BPM ÷ 2</button></div></section>`;
+$('desk').innerHTML=deckH('A')+deckH('B')+`<section id="mix" aria-label="Mixpult"><div class="chs">${chH('A')}${chH('B')}</div><div><div class="hf" id="xf" role="slider" tabindex="0" aria-label="Crossfader"><i></i></div><div class="xl"><span>A</span><span>crossfader</span><span>B</span></div></div></section>`+padH('A')+padH('B');
+const hold=(el,dn,up)=>{let on=0;const u=()=>{if(on){on=0;up()}};el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);on=1;dn()});['pointerup','pointercancel','lostpointercapture'].forEach(x=>el.addEventListener(x,u));
+ el.addEventListener('keydown',e=>{if((e.key==' '||e.key=='Enter')&&!e.repeat){e.preventDefault();on=1;dn()}});el.addEventListener('keyup',u);el.addEventListener('contextmenu',e=>e.preventDefault())};
+for(const d of [A,B]){const i=d.id,u=U[i];
+ for(const k of['hi','mid','low','fil'])u[k]=ctl($(k+i),{min:-1,max:1,def:0,snap:true,on:v=>{d.v[k]=v;d.apply()}});
+ u.vol=ctl($('vol'+i),{min:0,max:1,def:.8,on:v=>{d.v.vol=v;d.apply()}});
+ u.tempo=ctl($('tempo'+i),{min:-8,max:8,def:0,st:.05,inv:true,on:v=>{d.v.tempo=v;d.synced=false;d.rate();head(d)}});
+ $('tm'+i).onclick=()=>u.tempo.set(d.v.tempo-.05);$('tp'+i).onclick=()=>u.tempo.set(d.v.tempo+.05);
+ $('play'+i).onclick=()=>d.toggle();hold($('cue'+i),()=>d.cueDown(),()=>d.cueUp());
+ const be=x=>{d.bend=x;d.rate();if(x)d.nudged=(d.nudged||0)+1};hold($('nm'+i),()=>be(-.03),()=>be(0));hold($('np'+i),()=>be(.03),()=>be(0));
+ $('sy'+i).onclick=()=>sync(d);$('trk'+i).onclick=()=>openTracks(d);
+ $('ov'+i).onclick=e=>{if(d.buf){const r=e.target.getBoundingClientRect();d.seek(d.snap((e.clientX-r.left)/r.width*d.dur))}};
+ $('pfl'+i).onclick=()=>{d.pfl=!d.pfl;$('pfl'+i).classList.toggle('on',d.pfl);$('pfl'+i).setAttribute('aria-pressed',d.pfl);d.apply();const s=A.pfl||B.pfl;glide(outS.gain,s?0:1);glide(outR.gain,s?1:0);glide(cueL.gain,s?1:0);if(s)say('Sluchátka: vlevo odposlech, vpravo to, co slyší sál.')};
+ $('ec'+i).onclick=()=>{d.echo=!d.echo;$('ec'+i).classList.toggle('on',d.echo);$('ec'+i).setAttribute('aria-pressed',d.echo);d.apply()};
+ $('lp'+i).onclick=e=>{const n=+e.target.dataset.n;if(n)d.setLoop(n)};
+ $('own'+i).onclick=e=>{const o=e.target.dataset.o;if(!o||!d.T)return;if(o=='g')d.grid=mod(d.pos(),240/d.T.bpm);else{d.T.bpm*=+o;d.rate()}head(d)};
+ /* talíř */
+ const jog=$('jog'+i);let la=null,lt=0,to;const ang=e=>{const r=jog.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)};
+ jog.addEventListener('pointerdown',e=>{jog.setPointerCapture(e.pointerId);la=ang(e);lt=performance.now()});
+ jog.addEventListener('pointermove',e=>{if(la==null||!d.buf)return;const a=ang(e),dd=mod(a-la+Math.PI,2*Math.PI)-Math.PI,n=performance.now();la=a;
+  if(d.playing){const v=dd/Math.max(8,n-lt)*1000;d.bend=cl(v*.012,-.12,.12);d.rate();d.nudged=(d.nudged||0)+1;clearTimeout(to);to=setTimeout(()=>{d.bend=0;d.rate()},90)}else d.p0=cl(d.p0+dd/6.283*1.8,0,d.dur-.1);lt=n});
+ const ju=()=>{la=null;if(d.bend){clearTimeout(to);d.bend=0;d.rate()}};jog.addEventListener('pointerup',ju);jog.addEventListener('pointercancel',ju)}
+U.X=ctl($('xf'),{min:-1,max:1,def:0,on:v=>{X=v;A.apply();B.apply()}});
+function pads(d){$('hot'+d.id).innerHTML=[0,1,2,3].map(k=>{const h=d.hot[k];return`<button data-k="${k}" class="${h?'set':''}">${h?h.n:'uložit '+(k+1)}</button>`}).join('');
+ for(const b of $('hot'+d.id).children){let t,lg;b.oncontextmenu=e=>e.preventDefault();b.onpointerdown=()=>{lg=0;t=setTimeout(()=>{lg=1;d.pad(+b.dataset.k,true);pads(d);say('Hot cue uložené na nejbližší dobu.')},600)};b.onpointerup=b.onpointercancel=()=>clearTimeout(t);b.onclick=()=>{if(lg)return;const e=d.hot[+b.dataset.k]==null;d.pad(+b.dataset.k);if(e)pads(d)}}}
+function head(d){if(!d.T||!$('n'+d.id))return;$('n'+d.id).textContent=d.T.n;$('g'+d.id).textContent=(d.T.key=='?'?'':d.T.key+', ')+d.T.g;$('b'+d.id).textContent=num(d.bpm,ear?0:2)+' BPM';if(ear)$('b'+d.id).textContent='? BPM';$('pc'+d.id).textContent=sgn(d.v.tempo,2)+' %';$('own'+d.id).hidden=!d.T.own}
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.repeat||document.querySelector('dialog[open]'))return;const m={q:()=>A.toggle(),w:()=>A.cueDown(),p:()=>B.toggle(),o:()=>B.cueDown(),a:()=>{A.bend=-.03;A.rate()},s:()=>{A.bend=.03;A.rate()},k:()=>{B.bend=-.03;B.rate()},l:()=>{B.bend=.03;B.rate()}}[e.key.toLowerCase()];if(m)m()});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k=='w')A.cueUp();if(k=='o')B.cueUp();if('as'.includes(k)){A.bend=0;A.rate()}if('kl'.includes(k)){B.bend=0;B.rate()}});
+
+/* ---------- KRESLENÍ ---------- */
+const COL={A:'#ff9466',B:'#7fdcd8'};let ear=false;
+function fit(c){const r=Math.min(2,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;if(c.width!=Math.round(w*r)||c.height!=Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);return[g,w,h]}
+function overview(d){const c=$('ov'+d.id),[,w,h]=fit(c);if(!w||!d.pk)return;const o=d.ovc=document.createElement('canvas');o.width=c.width;o.height=c.height;const g=o.getContext('2d');g.scale(c.width/w,c.height/h);
+ if(!d.T.own){let b=0;PARTS.forEach(([n,l],i)=>{g.fillStyle=i%2?'#51182a':'#3a0d18';g.fillRect(b/88*w,0,l/88*w,h);b+=l})}
+ g.fillStyle=COL[d.id];for(let x=0;x<w;x++){let a=x/w*d.pk.n|0,e=(x+1)/w*d.pk.n|0,s=0,k=0;for(let i=a;i<e;i+=3){s+=Math.max(d.pk.lo[i],d.pk.hi[i]);k++}const y=s/k/255*h*.95;g.fillRect(x,h-y,1,y)}}
+function wave(g,d,y,h,w,pps){if(!d.pk)return;const p=d.pos(),r=d.r0,mid=w/2,cy=y+h/2;
+ if(d.loop){const x1=mid+(d.loop.s-p)/r*pps,x2=mid+(d.loop.e-p)/r*pps;g.fillStyle='#ffd84d33';g.fillRect(x1,y,x2-x1,h)}
+ for(let x=0;x<w;x+=2){const k=(p+(x-mid)/pps*r)*100|0;if(k<0||k>=d.pk.n)continue;const l=d.pk.lo[k]/255*h*.47,u=d.pk.hi[k]/255*h*.47;g.fillStyle=COL[d.id];g.fillRect(x,cy-l,1.6,l*2);g.fillStyle='#ffeee6';g.fillRect(x,cy-u*.7,1.6,u*1.4)}
+ const sp=60/d.T.bpm;let n=Math.ceil((p-mid/pps*r-d.grid)/sp);for(;;n++){const t=d.grid+n*sp,x=mid+(t-p)/r*pps;if(x>w)break;if(t<0)continue;const b=mod(n,4)==0,ph=mod(n,32)==0;g.fillStyle=ph?'#ffd84d':b?'#ffeee6':'#ffeee666';g.fillRect(x-(b?1:.5),b?y:y+h*.25,b?2:1,b?h:h*.5)}
+ const cx=mid+(d.cue-p)/r*pps;if(cx>0&&cx<w){g.fillStyle='#ffd84d';g.beginPath();g.moveTo(cx-6,y);g.lineTo(cx+6,y);g.lineTo(cx,y+8);g.fill()}}
+let lastT=0,anim=0;
+function frame(now){requestAnimationFrame(frame);
+ const [g,w,h]=fit($('waves'));g.clearRect(0,0,w,h);const hh=h/2-2;
+ if(ear){g.fillStyle='#e3b7b2';g.font='600 15px Figtree,sans-serif';g.textAlign='center';g.fillText('Vlny a čísla jsou schované. Poslouchej.',w/2,h/2+5)}
+ else{const pps=Math.max(60,w/7);wave(g,A,0,hh,w,pps);wave(g,B,h/2+2,hh,w,pps);g.fillStyle='#ffd84d';g.fillRect(w/2-1,0,2,h)}
+ for(const d of [A,B]){const i=d.id;if(d.ovc){const c=$('ov'+i),[q,cw,ch]=fit(c);if(c.width!=d.ovc.width)overview(d);q.setTransform(1,0,0,1,0,0);q.drawImage(d.ovc,0,0);const x=d.pos()/d.dur*c.width;q.fillStyle='#1a040999';q.fillRect(0,0,x,c.height);q.fillStyle='#ffd84d';q.fillRect(x-1.5,0,3,c.height)}
+  $('j'+i).setAttribute('transform',`rotate(${(d.pos()/1.8*360%360).toFixed(1)} 50 50)`);$('m'+i).style.transform=`scaleY(${cl(d.level(),0,1).toFixed(2)})`}
+ if(now-lastT>90){const dt=Math.min(.3,(now-lastT)/1000);lastT=now;tick(dt)}}
+function tick(dt){for(const d of [A,B]){const i=d.id,P=$('play'+i);if(d.T){const b=Math.floor(d.beat()+.02),L=Math.max(0,(d.dur-d.pos())/d.r0);$('c'+i).textContent=b<0?'–':`takt ${mod(b>>2,8)+1}/8 · ${mod(b,4)+1}`;$('r'+i).textContent='−'+(L/60|0)+':'+String(L%60|0).padStart(2,'0')}
+  P.classList.toggle('on',d.playing);P.textContent=d.playing?'Pauza':'Play';$('sy'+i).classList.toggle('on',!!d.synced);for(const b of $('lp'+i).children)b.classList.toggle('on',!!d.loop&&d.loop.n==b.dataset.n)}
+ const both=A.playing&&B.playing,ph=phase();const m=$('pm').querySelector('i');m.style.left=both&&!ear?50+cl(ph/250,-1,1)*48+'%':'50%';m.style.opacity=both&&!ear?1:.25;
+ $('pt').textContent=!both?'hraje jen jeden':ear?'schováno':Math.abs(ph)<15?'sedí':`B ${ph>0?'napřed':'pozadu'} ${Math.abs(ph)|0} ms`;
+ lesson(dt);exam(dt)}
+
+/* ---------- LEKCE ---------- */
+const act=(d,k)=>k+d,low=d=>d.v.low;
+const taps=[];let S=null,si=0,ho=0;
+const reset=async(a,b)=>{for(const d of [A,B]){d.pause();d.loop=null;d.echo=false;$('ec'+d.id).classList.remove('on');if(d.pfl)$('pfl'+d.id).click();for(const k of['hi','mid','low','fil'])U[d.id][k].set(0);U[d.id].vol.set(.8);d.nudged=0}U.X.set(0);if(ear)$('bEar').click();if(a!=null)await load(A,a);if(b!=null)await load(B,b)};
+const near=()=>Math.abs(A.bpm-B.bpm)<.12,tight=ms=>A.playing&&B.playing&&Math.abs(phase())<ms;
+const L=[
+{t:'První zvuk',m:3,i:'Deck je přehrávač, mixpult rozhoduje, co z něj pustíš lidem. Začneme jen levou stranou. Na iPhonu vypni tichý režim.',set:()=>reset(0,1),s:[
+ {t:'Zmáčkni Play na decku A.',h:['playA'],ok:()=>A.playing},
+ {t:'Stáhni hlasitost A úplně dolů.',h:['volA'],ok:()=>A.playing&&A.v.vol<.06},
+ {t:'A zase ji vrať nad polovinu.',h:['volA'],ok:()=>A.v.vol>.6},
+ {t:'Přejeď crossfaderem celý doprava. A zmizí, protože deck B stojí.',h:['xf'],ok:()=>X>.95},
+ {t:'Vrať crossfader doprostřed. Dvojité klepnutí na ovladač ho vždy srovná.',h:['xf'],ok:()=>Math.abs(X)<.1}]},
+{t:'Doby, takty, fráze',m:4,i:'Čtyři doby jsou takt, osm taktů (32 dob) fráze. Na hranicích frází se skladba mění: přibude hi-hat, basa, přijde break. Ve vlnách je začátek fráze žlutá čára.',set:()=>reset(0),s:[
+ {t:'Pusť deck A.',h:['playA'],ok:()=>A.playing},
+ {t:'Ťukej do každé doby, dokud nemáš osm rovnoměrných ťuknutí.',tap:1,ok:()=>taps.ok},
+ {t:'Počítej „1-2-3-4, 2-2-3-4…“ a počkej na začátek další fráze. Uslyšíš činel.',ok:()=>A.playing&&mod(A.beat(),32)<1.2&&A.beat()>31},
+ {t:'Klepni na hot cue Drop a poslechni si, jak se skladba otevře.',h:['hotA'],ok:()=>A.jumps>0&&A.playing}]},
+{t:'Cue: připravený start',m:4,i:'Cue je záložka, ze které skladbu spouštíš. V pauze ji uloží, při hraní tě na ni vrátí. Druhou skladbu pouštíš vždy na první dobu té, která hraje.',set:()=>reset(0,0),s:[
+ {t:'V pauze otoč talířem B kousek dopředu.',h:['jogB'],ok:()=>!B.playing&&B.p0>.3},
+ {t:'Ulož tam záložku: zmáčkni Cue B.',h:['cueB'],ok:()=>B.cueSet>0},
+ {t:'Vrať se na úplný začátek: klepni na hot cue Úvod na decku B.',h:['hotB'],ok:()=>B.jumps>0&&B.p0<.1},
+ {t:'Pusť deck A.',h:['playA'],ok:()=>A.playing},
+ {t:'Počítej do čtyř a na „raz“ decku A zmáčkni Play B. Nesedí? Zmáčkni Cue B a zkus to znovu.',h:['playB'],ok:()=>B.playing&&B.st&&B.st.bar==0&&Math.abs(B.st.ph)<130}]},
+{t:'Stejné tempo',m:4,i:'Skladby mají různé BPM. Když je nesrovnáš, rozjedou se během pár vteřin a kopáky začnou klopýtat. Tempo mění fader vedle talíře, dolů je rychleji. Tlačítka − a + ladí jemně.',set:()=>reset(0,1),s:[
+ {t:'Pusť oba decky a poslouchej, jak se rozcházejí.',h:['playA','playB'],hold:3,ok:()=>A.playing&&B.playing},
+ {t:'Bez Syncu srovnej BPM decku B s deckem A (122).',h:['tempoB','tmB','tpB'],ok:()=>near()&&!B.synced&&!A.synced}]},
+{t:'Dorovnání dob',m:6,i:'Stejné tempo nestačí, kopáky musí dopadnout naráz. Podrž „strč“ nebo „brzdi“, případně lehce pootoč talířem. Dva kopáky mimo zní jako klus, srovnané splynou v jeden.',set:async()=>{await reset(0,1);U.B.tempo.set(-1.61)},s:[
+ {t:'Pusť A a potom B.',h:['playA','playB'],ok:()=>A.playing&&B.playing},
+ {t:'Dorovnej B tak, aby doby seděly, a udrž to 8 vteřin.',h:['nmB','npB','jogB'],hold:8,ok:()=>tight(28)&&!B.synced&&!A.synced},
+ {t:'Teď totéž poslepu: zmáčkni Jen sluchem, pak Cue B a Play B a zase dorovnej.',h:['bEar'],hold:6,ok:()=>ear&&tight(35)&&!B.synced&&B.starts>1}]},
+{t:'Sluchátka',m:4,i:'V klubu si další skladbu srovnáš ve sluchátkách, než ji uslyší sál. Nasaď si sluchátka, nejlíp drátová, Bluetooth zpožďuje. Tlačítko Sluch. pošle deck do levého ucha, sál hraje v pravém.',set:()=>reset(0,3),s:[
+ {t:'Pusť A a stáhni hlasitost B na nulu.',h:['playA','volB'],ok:()=>A.playing&&B.v.vol<.05},
+ {t:'Zapni Sluch. u B a pusť ho. Vlevo ho slyšíš, sál ne.',h:['pflB','playB'],ok:()=>B.pfl&&B.playing&&B.v.vol<.05},
+ {t:'Srovnej tempo i doby jen podle uší a udrž 5 vteřin. Můžeš si pomoct Syncem.',h:['tempoB','nmB','npB'],hold:5,ok:()=>near()&&tight(35)},
+ {t:'Teprve teď přidej B do sálu.',h:['volB'],ok:()=>B.v.vol>.6}]},
+{t:'Výměna basů',m:4,i:'Dvě basové linky najednou znějí jako bláto. Nová skladba proto přichází bez basů a na začátku fráze si je skladby prohodí.',set:()=>reset(0,3),s:[
+ {t:'Stáhni Basy B úplně doleva.',h:['lowB'],ok:()=>low(B)<-.9},
+ {t:'Pusť A i B a zmáčkni u B Sync.',h:['playA','playB','syB'],hold:2,ok:()=>near()&&tight(30)},
+ {t:'Prohoď basy: A dolů, B do středu.',h:['lowA','lowB'],ok:()=>low(A)<-.9&&low(B)>-.15&&A.playing&&B.playing}]},
+{t:'Smyčka, filtr, echo',m:4,i:'Smyčkou si natáhneš závěr, když nestíháš. Filtr doleva skladbu utopí, doprava z ní nechá jen výšky. Echo po ztlumení doznívá a zakryje odchod.',set:()=>reset(1),s:[
+ {t:'Pusť A a zapni smyčku na 8 dob.',h:['playA','lpA'],hold:3,ok:()=>A.playing&&A.loop&&A.loop.n==8},
+ {t:'Zkrať ji na 4 doby.',h:['lpA'],ok:()=>A.loop&&A.loop.n==4},
+ {t:'Pomalu otoč Filtr A doprava skoro na doraz.',h:['filA'],ok:()=>A.v.fil>.75},
+ {t:'Zapni Echo A a stáhni hlasitost A na nulu.',h:['ecA','volA'],ok:()=>A.echo&&A.v.vol<.05},
+ {t:'Ukliď po sobě: smyčku zruš a filtr vrať na střed.',h:['lpA','filA'],ok:()=>!A.loop&&Math.abs(A.v.fil)<.05}]},
+{t:'Tóniny, které ladí',m:3,i:'Kód u skladby (8A, 9A…) je pozice na Camelotově kole. Ladí stejný kód, o jedno číslo vedle, nebo stejné číslo s druhým písmenem.',set:()=>reset(0,4),s:[
+ {t:'Pusť A (8A) a B (3A), dej oběma hot cue Break a poslechni si, jak se hádají.',h:['playA','playB','hotA','hotB'],hold:3,ok:()=>A.playing&&B.playing&&A.jumps&&B.jumps},
+ {t:'Klepni na název skladby B a vyber takovou, která k 8A ladí.',h:['trkB'],ok:()=>B.T&&!B.busy&&match(A.T.key,B.T.key)}]},
+{t:'Celý přechod',m:8,i:'Všechno dohromady. Úvod nové skladby se překryje se závěrem staré, proto mají obě na krajích jen bicí. Pak si dej Zkoušku.',set:()=>reset(0,1),s:[
+ {t:'Pusť A a klepni na hot cue Drop. Zbývá 48 taktů.',h:['playA','hotA'],ok:()=>A.playing&&A.jumps>0},
+ {t:'Srovnej tempo B a stáhni Basy B.',h:['tempoB','lowB'],ok:()=>near()&&low(B)<-.9},
+ {t:'Pusť B na začátku fráze decku A (žlutá čára) a dorovnej.',h:['playB','nmB','npB'],hold:4,ok:()=>tight(35)&&phrase()<.5},
+ {t:'Na další frázi prohoď basy.',h:['lowA','lowB'],ok:()=>low(A)<-.9&&low(B)>-.15&&B.playing},
+ {t:'Přejeď crossfaderem na B a vypni A.',h:['xf','playA'],ok:()=>X>.9&&!A.playing&&B.playing}]}];
+function match(a,b){const x=parseInt(a),y=parseInt(b),s=a.slice(-1)==b.slice(-1),d=mod(x-y,12);return s?[0,1,11].includes(d):d==0}
+let done={};try{done=JSON.parse(localStorage.getItem('dj-done'))||{}}catch(e){}
+const hl=l=>{document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));(l||[]).forEach(i=>$(i)?.classList.add('hl'))};
+function list(){$('ll').innerHTML=L.map((l,i)=>`<button data-l="${i}"><b>${l.t}</b><span>${done[i]?'hotovo':l.m+' min'}</span></button>`).join('')}
+async function openL(i,first){S=null;taps.length=0;taps.ok=0;ho=0;si=0;$('nowT').textContent='Připravuji pult…';hl();coach(i);await L[i].set();S=L[i];S.i0=i;coach(i);if(!first)$('coach').scrollIntoView({block:'start'})}
+function coach(i){const l=L[i];if(i==null||!l){$('coach').innerHTML='<h3>Volné hraní</h3><p>Pult je tvůj. Skladbu změníš klepnutím na její název, můžeš nahrát i vlastní soubor.</p><div class="row"><button class="go" data-go="next">Pokračovat v lekcích</button></div>';return}
+ const fin=si>=l.s.length;$('coach').innerHTML=`<h3>${l.t}</h3><p>${l.i}</p><ol>${l.s.map((s,k)=>`<li class="${k<si?'ok':k==si?'now':''}">${s.t}</li>`).join('')}</ol><div class="row">${fin?(i<L.length-1?'<button class="go" data-go="next">Další lekce</button>':'<button class="go" data-go="exam">Jít na zkoušku</button>'):l.s[si].tap?'<button class="go" id="tap">Ťuk</button>':''}<button data-go="again">Znovu od začátku</button>${fin?'':'<button data-go="skip">Přeskočit krok</button>'}<button data-go="free">Volné hraní</button></div>`;
+ if($('tap'))$('tap').onpointerdown=tap}
+function tap(){if(!A.playing)return;taps.push(A.beat());const t=taps.slice(-8);if(t.length<8)return say(`${t.length} z 8`);let x=0,y=0;for(const b of t){x+=Math.cos(6.283*b);y+=Math.sin(6.283*b)}const r=Math.hypot(x,y)/8,span=t[7]-t[0];if(r>.8&&Math.abs(span-7)<.6)taps.ok=1;else say(Math.abs(span-7)<1?'Skoro. Ťukej s kopákem, ne po něm.':'Jedno ťuknutí na každý kopák, bez vynechání.')}
+let cur=0;function step(){si++;ho=0;if(si>=S.s.length){done[S.i0]=1;try{localStorage.setItem('dj-done',JSON.stringify(done))}catch(e){}list()}coach(S.i0);hl(S.s[si]?.h)}
+function lesson(dt){const n=$('nowT'),bar=$('prog').firstChild;const show=s=>{if(performance.now()<noteT)s=note;if(n.textContent!=s)n.textContent=s};
+ if(ex)return;if(!S){if(cur==null)show('Volné hraní');return}const s=S.s[si];if(!s){show('Lekce hotová. Klidně si ještě hraj.');bar.style.width='100%';return}
+ if(!document.querySelector('.hl')&&s.h)hl(s.h);let k=false;try{k=s.ok()}catch(e){}ho=k?ho+dt:Math.max(0,ho-dt*2);bar.style.width=cl(ho/(s.hold||.2),0,1)*100+'%';show(s.t);if(k&&ho>=(s.hold||.2))step()}
+const goto=i=>{cur=i;ex=null;openL(i)};
+$('coach').onclick=e=>{const g=e.target.dataset.go;if(g=='next'){if(cur==null){const f=L.findIndex((_,i)=>!done[i]);goto(f<0?0:f)}else goto(cur+1)}if(g=='again')goto(cur);if(g=='skip'&&S)step();if(g=='free'){cur=null;S=null;hl();coach()}if(g=='exam')openEx()};
+$('ll').onclick=e=>{const b=e.target.closest('button');if(b)goto(+b.dataset.l)};
+$('bLes').onclick=()=>$('learn').scrollIntoView();
+$('bEar').onclick=()=>{ear=!ear;$('bEar').classList.toggle('on',ear);$('bEar').setAttribute('aria-pressed',ear);head(A);head(B)};
+
+/* ---------- VÝBĚR SKLADEB ---------- */
+function openTracks(d){const o=other(d);$('tBody').innerHTML=`<h2>Skladba na deck ${d.id}</h2>${TR.map((t,i)=>{const w=o.T?(o.bpm/t.bpm-1)*100:0,k=o.T&&o.T.key!='?'?match(o.T.key,t.key):null;return`<button class="t" data-i="${i}"><div>${t.n}<small>${t.bpm} BPM, ${t.key}, ${t.g}</small></div><em>${Math.abs(w)>8?'tempo daleko':k==null?'':k?'ladí s '+o.id:'neladí s '+o.id}</em></button>`}).join('')}<label class="file">Vlastní skladba (MP3, WAV)<input type="file" id="fi" accept="audio/*"></label><p style="font-size:14px;color:var(--dim)">Soubor zůstává v tvém zařízení. Tempo se odhaduje samo; když mřížka nesedí, oprav ji tlačítky pod smyčkami.</p><div class="row" style="margin-top:12px"><button id="cx">Zavřít</button></div>`;
+ $('tBody').onclick=e=>{const b=e.target.closest('.t');if(b){$('dTrk').close();load(d,+b.dataset.i)}if(e.target.id=='cx')$('dTrk').close()};$('fi').onchange=e=>{const f=e.target.files[0];$('dTrk').close();if(f)loadFile(d,f)};$('dTrk').showModal()}
+
+/* ---------- ZKOUŠKA ---------- */
+let ex=null;
+$('bEx').onclick=()=>openEx();
+function openEx(){$('exB').innerHTML=`<h2>Zkouška</h2><p style="margin:10px 0">Deck A začne hrát od dropu. Dostaň sál na deck B: pusť ho, srovnej, prohoď basy a A ztlum nebo vypni. Hodnotím čas, kdy jsou slyšet obě skladby, a skončím, jakmile A zmizí.</p><div class="row"><button class="on" id="exGo">Začít</button><button id="exNo">Zavřít</button></div>`;$('exNo').onclick=()=>$('dEx').close();
+ $('exGo').onclick=async()=>{wake();$('dEx').close();S=null;cur=null;hl();coach();ex=null;const i=Math.random()*3|0,p=[[0,1],[1,2],[0,3]][i];$('nowT').textContent='Připravuji pult…';await reset(p[0],p[1]);A.p0=A.hot[3].p;ex={n:0,ph:0,pr:0,ba:0,sil:0,pk:0,syn:0};A.play();$('stick').scrollIntoView()};if(!$('dEx').open)$('dEx').showModal()}
+const ON=.12;
+function exam(dt){if(!ex)return;const a=A.playing?A.gain:0,b=B.playing?B.gain:0,both=a>ON&&b>ON;
+ $('nowT').textContent=performance.now()<noteT?note:ex.n?`Přechod běží ${ex.n|0} s`:'Zkouška: připrav a pusť deck B';$('prog').firstChild.style.width=cl(ex.n/30,0,1)*100+'%';
+ if(both){ex.n+=dt;ex.ph+=Math.min(200,Math.abs(phase()))*dt;ex.pr+=(phrase()<1?1:Math.round(phrase())%4==0?.4:0)*dt;if(low(A)>-.5&&low(B)>-.5)ex.ba+=dt;if(B.synced||A.synced)ex.syn=1}
+ else if(a<=ON&&b<=ON)ex.sil+=dt;
+ if(a<=ON&&b>ON&&(ex.n>1||ex.sil>.5)||ex.sil>6)result()}
+function result(){const e=ex;ex=null;const n=Math.max(.1,e.n),ph=e.ph/n,none=e.n<1;
+ const r=none?[0,0,0,0]:[40*cl(1-(ph-15)/85,0,1),25*e.pr/n,20*cl(1-(e.ba-2)/12,0,1),15*cl(n/20,0,1)*(e.sil>.5?.3:1)],tot=Math.round(r.reduce((a,b)=>a+b));
+ const rows=[['Souhra dob',40,none?'obě skladby spolu nehrály':`průměrně ${ph|0} ms vedle${e.syn?', se Syncem':''}`],['Fráze',25,r[1]>18?'nástup seděl na frázi':'pusť B, až A začíná novou frázi (žlutá čára)'],['Basy',20,none?'nebylo co hodnotit':e.ba>3?`${e.ba|0} s hrály dvoje basy naplno`:'čistá výměna'],['Délka a plynulost',15,e.sil>.5?'na chvíli bylo ticho':`překryv ${n|0} s, míř aspoň na 20`]];
+ $('exB').innerHTML=`<h2>${tot>=85?'Tohle by na párty prošlo':tot>=60?'Dobrý základ':'Zkus to ještě jednou'}</h2><div class="sc">${tot} / 100</div>${rows.map((w,i)=>`<div class="br"><b>${w[0]}</b><div><i style="width:${r[i]/w[1]*100}%"></i></div><small>${w[2]}</small></div>`).join('')}<div class="row"><button class="on" id="exR">Zkusit znovu</button><button id="exNo">Zavřít</button></div>`;$('exR').onclick=openEx;$('exNo').onclick=()=>$('dEx').close();$('dEx').showModal()}
+
+/* ---------- TEXTY ---------- */
+$('dl').innerHTML=[['Beatmatching','Srovnání tempa a dob dvou skladeb tak, aby zněly jako jedna.'],['BPM','Počet dob za minutu. House bývá zhruba mezi 118 a 130.'],['Fráze','Většinou 8 taktů. Změny ve skladbě přicházejí na jejích hranicích.'],['Cue','Záložka, ze které skladbu spouštíš.'],['Hot cue','Další záložky. Klepnutím skočíš, podržením uložíš aktuální místo.'],['Nudge','Krátké postrčení nebo přibrzdění, které nemění nastavené tempo.'],['Sync','Srovná tempo i doby za tebe. Frázi a výběr skladby ne.'],['EQ','Výšky, středy a basy. Nejčastěji jím uvolníš místo druhé skladbě.'],['Crossfader','Vodorovný přechod mezi A a B. Uprostřed hrají obě naplno.'],['Odposlech (PFL)','Deck slyšíš ve sluchátkách nezávisle na hlasitosti pro sál.'],['Break a drop','Část bez bicích a návrat plného rytmu.'],['Klávesy na počítači','Deck A: Q play, W cue, A a S dorovnání. Deck B: P play, O cue, K a L dorovnání.']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+list();window.__dj={A,B,U,L,sync,phase,phrase,detect,get si(){return si},goto,openEx};
+{const f=L.findIndex((_,i)=>!done[i]);cur=f<0?0:f;requestAnimationFrame(frame);openL(cur,true)}
+}
+</script></body></html>
